@@ -1,6 +1,7 @@
 "use client";
 
 import { Question } from "@/lib/assessment-data";
+import { memo, useMemo } from "react";
 
 interface Props {
   questions: Question[];
@@ -14,7 +15,7 @@ interface Props {
   onSubmit: () => void;
 }
 
-export default function AssessmentInterface({
+function AssessmentInterface({
   questions,
   currentIndex,
   answers,
@@ -26,11 +27,26 @@ export default function AssessmentInterface({
   onSubmit,
 }: Props) {
   const currentQuestion = questions[currentIndex];
-  const minutes = Math.floor(timeRemaining / 60);
-  const seconds = timeRemaining % 60;
 
-  const answeredCount = Object.keys(answers).length;
-  const progress = (answeredCount / questions.length) * 100;
+  // Memoize timer calculations to prevent re-computation
+  const { minutes, seconds, timerColor } = useMemo(() => {
+    const mins = Math.floor(timeRemaining / 60);
+    const secs = timeRemaining % 60;
+    const color =
+      timeRemaining < 300
+        ? "bg-red-100 text-red-600 animate-pulse"
+        : timeRemaining < 600
+        ? "bg-amber-100 text-amber-600"
+        : "bg-blue-100 text-blue-600";
+    return { minutes: mins, seconds: secs, timerColor: color };
+  }, [timeRemaining]);
+
+  // Memoize progress calculation
+  const { answeredCount, progress } = useMemo(() => {
+    const count = Object.keys(answers).length;
+    const prog = (count / questions.length) * 100;
+    return { answeredCount: count, progress: prog };
+  }, [answers, questions.length]);
 
   const renderQuestionInput = () => {
     const currentAnswer = answers[currentQuestion.id] || "";
@@ -221,13 +237,7 @@ export default function AssessmentInterface({
             </p>
           </div>
           <div
-            className={`px-6 py-2 rounded-2xl font-mono text-2xl font-bold ${
-              timeRemaining < 300
-                ? "bg-red-100 text-red-600 animate-pulse"
-                : timeRemaining < 600
-                ? "bg-amber-100 text-amber-600"
-                : "bg-blue-100 text-blue-600"
-            }`}
+            className={`px-6 py-2 rounded-2xl font-mono text-2xl font-bold ${timerColor}`}
           >
             {String(minutes).padStart(2, "0")}:
             {String(seconds).padStart(2, "0")}
@@ -402,3 +412,16 @@ export default function AssessmentInterface({
     </div>
   );
 }
+
+// Export with React.memo to prevent unnecessary re-renders
+// Returns true when props are EQUAL (skip re-render), false when different (do re-render)
+export default memo(AssessmentInterface, (prevProps, nextProps) => {
+  // Re-render only if timer changed, question changed, or answers changed
+  const timeChanged = prevProps.timeRemaining !== nextProps.timeRemaining;
+  const questionChanged = prevProps.currentIndex !== nextProps.currentIndex;
+  const answersChanged = prevProps.answers !== nextProps.answers;
+
+  // Return true to SKIP re-render (props are equal)
+  // Return false to DO re-render (props changed)
+  return !timeChanged && !questionChanged && !answersChanged;
+});

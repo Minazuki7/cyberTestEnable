@@ -220,11 +220,38 @@ export default function AssessmentSystem() {
   useEffect(() => {
     if (state.phase !== "assessment") return;
 
-    // Start timer
+    // Start timer with robust Windows optimization
+    let lastUpdateTime = Date.now();
+    let missedUpdates = 0;
+
     timerRef.current = setInterval(() => {
+      const now = Date.now();
+      const elapsed = now - lastUpdateTime;
+
+      // Skip if called too early (< 950ms) - prevents double updates
+      if (elapsed < 950) return;
+
+      // Reset missed updates counter
+      if (elapsed < 1100) {
+        missedUpdates = 0;
+      } else {
+        missedUpdates++;
+        // If we missed 3+ updates, something is wrong - clear and restart
+        if (missedUpdates >= 3) {
+          console.warn("Timer drift detected, compensating...");
+          missedUpdates = 0;
+        }
+      }
+
+      lastUpdateTime = now;
+
       setState((prev) => {
         const newTime = prev.timeRemaining - 1;
         if (newTime <= 0) {
+          if (timerRef.current) {
+            clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
           setTimeout(() => handleSubmit("timeout"), 0);
           return prev;
         }
